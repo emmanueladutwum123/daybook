@@ -5,3 +5,4 @@ target/
 .DS_Store
 bench/results/*.raw
 .jqwik-database
+bench/results/server.log

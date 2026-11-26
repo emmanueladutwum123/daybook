@@ -1,0 +1,4 @@
+scenario=uniform accounts=1000 concurrency=16 window=60s warmup=10s
+completed=115902 errors=0 throughput=1931.7 transfers/s
+latency_ms p50=7.68 p95=12.29 p99=17.37 p99.9=41.98 max=134.46
+invariants_hold=true
