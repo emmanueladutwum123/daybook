@@ -1,0 +1,556 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "Daybook",
+    "description" : "Double-entry ledger. Amounts are integers in the currency's minor unit (cents for USD). Errors are RFC 7807 problem details.",
+    "version" : "0.1.0"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/transfers" : {
+      "post" : {
+        "tags" : [ "Transfers" ],
+        "summary" : "Post a transfer",
+        "description" : "Repeating a request with the same Idempotency-Key and the same body returns the original transfer (201, Idempotent-Replayed: true) without posting again. The same key with a different body is 409. A request rejected with 4xx does not consume its key.",
+        "operationId" : "post",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Client-chosen key, 1-255 visible ASCII characters",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateTransfer"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransferView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transfers/{id}/reversal" : {
+      "post" : {
+        "tags" : [ "Transfers" ],
+        "summary" : "Reverse a transfer",
+        "description" : "Posts a new transfer with every side flipped. The original is never modified. A transfer can be reversed once.",
+        "operationId" : "reverse",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransferView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts" : {
+      "post" : {
+        "tags" : [ "Accounts" ],
+        "summary" : "Open an account with a zero balance",
+        "operationId" : "open",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateAccount"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/transfers/{id}" : {
+      "get" : {
+        "tags" : [ "Transfers" ],
+        "summary" : "A posted transfer and its journal lines",
+        "operationId" : "get",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TransferView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health" : {
+      "get" : {
+        "tags" : [ "Health" ],
+        "summary" : "Liveness: the service is up and the database answers",
+        "operationId" : "health",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/invariants" : {
+      "get" : {
+        "tags" : [ "Health" ],
+        "summary" : "Re-derive every balance from the journal and compare",
+        "description" : "Full scan of the journal in one snapshot. 200 if every invariant holds, 503 with the violations if not. Cost is linear in journal size: do not poll it.",
+        "operationId" : "invariants",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Report"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{id}" : {
+      "get" : {
+        "tags" : [ "Accounts" ],
+        "summary" : "An account and its current balance",
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/accounts/{id}/entries" : {
+      "get" : {
+        "tags" : [ "Accounts" ],
+        "summary" : "The account's journal lines, oldest first",
+        "description" : "Keyset pagination: pass the last lineId seen as 'after'. Follow 'next' until it is null.",
+        "operationId" : "entries",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "default" : 0,
+            "minimum" : 0
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 500,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EntriesPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "CreateTransfer" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string",
+            "example" : "USD"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "legs" : {
+            "type" : "array",
+            "description" : "2 to 100 legs; debits must equal credits",
+            "items" : {
+              "$ref" : "#/components/schemas/LegInput"
+            },
+            "maxItems" : 1000,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "currency", "legs" ]
+      },
+      "LegInput" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "DEBIT", "CREDIT" ]
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Minor units, a positive JSON integer",
+            "example" : 1000,
+            "exclusiveMinimum" : 0
+          }
+        },
+        "required" : [ "accountId", "amount", "side" ]
+      },
+      "LineView" : {
+        "type" : "object",
+        "properties" : {
+          "lineId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "accountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "DEBIT", "CREDIT" ]
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "TransferView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "reversesId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The transfer this one reverses, if it is a reversal"
+          },
+          "postedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LineView"
+            }
+          }
+        }
+      },
+      "CreateAccount" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string",
+            "description" : "ISO 4217 code",
+            "example" : "USD"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "ASSET", "EXPENSE", "LIABILITY", "EQUITY", "REVENUE" ]
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "currency", "type" ]
+      },
+      "AccountView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "ASSET", "EXPENSE", "LIABILITY", "EQUITY", "REVENUE" ]
+          },
+          "normalSide" : {
+            "type" : "string",
+            "description" : "The side on which this account type increases",
+            "enum" : [ "DEBIT", "CREDIT" ]
+          },
+          "balance" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Minor units. Positive when the account holds a balance on its normal side."
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "BalanceMismatch" : {
+        "type" : "object",
+        "properties" : {
+          "accountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "materialized" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "derived" : {
+            "type" : "integer"
+          }
+        }
+      },
+      "CurrencyImbalance" : {
+        "type" : "object",
+        "properties" : {
+          "currency" : {
+            "type" : "string"
+          },
+          "sumOfBalances" : {
+            "type" : "integer"
+          }
+        }
+      },
+      "Report" : {
+        "type" : "object",
+        "properties" : {
+          "holds" : {
+            "type" : "boolean"
+          },
+          "accounts" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "transfers" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "journalLines" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalDebits" : {
+            "type" : "integer"
+          },
+          "totalCredits" : {
+            "type" : "integer"
+          },
+          "balanceMismatches" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BalanceMismatch"
+            }
+          },
+          "unbalancedTransfers" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnbalancedTransfer"
+            }
+          },
+          "currencyImbalances" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CurrencyImbalance"
+            }
+          },
+          "checkedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "elapsedMillis" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "UnbalancedTransfer" : {
+        "type" : "object",
+        "properties" : {
+          "transferId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lineCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sum" : {
+            "type" : "integer"
+          }
+        }
+      },
+      "EntriesPage" : {
+        "type" : "object",
+        "properties" : {
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EntryView"
+            }
+          },
+          "next" : {
+            "type" : "string",
+            "description" : "Path of the next page, or null on the last page"
+          }
+        }
+      },
+      "EntryView" : {
+        "type" : "object",
+        "properties" : {
+          "lineId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "transferId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "DEBIT", "CREDIT" ]
+          },
+          "amount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currency" : {
+            "type" : "string"
+          },
+          "postedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      }
+    }
+  }
+}

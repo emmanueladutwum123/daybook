@@ -63,13 +63,13 @@ class InvariantIT extends IntegrationTest {
       int roll = rnd.nextInt(100);
       if (roll < 5 && !reversible.isEmpty()) {
         Transfer original = reversible.remove(rnd.nextInt(reversible.size()));
-        apply(transfers.reverse(original.id()));
+        apply(transfers.reverse(UUID.randomUUID().toString(), original.id()).transfer());
         reversals++;
       } else if (roll < 10) {
         assertRejectedWithoutEffect(invalidRequest());
         rejected++;
       } else {
-        Transfer t = transfers.post(validRequest());
+        Transfer t = transfers.post(UUID.randomUUID().toString(), validRequest()).transfer();
         apply(t);
         reversible.add(t);
         valid++;
@@ -145,7 +145,7 @@ class InvariantIT extends IntegrationTest {
   }
 
   private void assertRejectedWithoutEffect(PostingRequest request) {
-    assertThatThrownBy(() -> transfers.post(request))
+    assertThatThrownBy(() -> transfers.post(UUID.randomUUID().toString(), request))
         .isInstanceOfSatisfying(
             LedgerRuleViolation.class,
             e ->

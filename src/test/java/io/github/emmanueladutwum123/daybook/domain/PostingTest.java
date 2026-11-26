@@ -211,7 +211,7 @@ class PostingTest {
   }
 
   static Account account(String currency, AccountType type) {
-    return new Account(Ids.newId(), null, currency, type, NOW);
+    return Account.open(Ids.newId(), null, currency, type, NOW);
   }
 
   static Map<UUID, Account> index(Account... accounts) {

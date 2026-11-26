@@ -37,7 +37,7 @@ public class AccountService {
   @Transactional
   public Account open(String currency, AccountType type, String name) {
     Account account =
-        new Account(
+        Account.open(
             Ids.newId(), name, currency, type, clock.instant().truncatedTo(ChronoUnit.MICROS));
     // persist, not save(): the id is assigned, so save() would merge and SELECT first.
     entityManager.persist(account);

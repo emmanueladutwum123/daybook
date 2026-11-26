@@ -42,13 +42,22 @@ public class Account {
 
   protected Account() {}
 
-  public Account(UUID id, String name, String currency, AccountType type, Instant createdAt) {
-    this.id = Objects.requireNonNull(id, "id");
+  private Account(UUID id, String name, String currency, AccountType type, Instant createdAt) {
+    this.id = id;
     this.name = name;
-    this.currency = Currencies.requireIso4217(currency);
-    this.type = Objects.requireNonNull(type, "type");
-    this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+    this.currency = currency;
+    this.type = type;
+    this.createdAt = createdAt;
     this.balance = 0;
+  }
+
+  /** A new account with a zero balance. Validates before constructing. */
+  public static Account open(
+      UUID id, String name, String currency, AccountType type, Instant createdAt) {
+    Objects.requireNonNull(id, "id");
+    Objects.requireNonNull(type, "type");
+    Objects.requireNonNull(createdAt, "createdAt");
+    return new Account(id, name, Currencies.requireIso4217(currency), type, createdAt);
   }
 
   public UUID id() {

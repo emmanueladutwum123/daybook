@@ -39,8 +39,12 @@ class SchemaIT extends IntegrationTest {
     usdB = accounts.open("USD", AccountType.LIABILITY, "b").id();
     eur = accounts.open("EUR", AccountType.ASSET, "e").id();
     posted =
-        transfers.post(
-            new PostingRequest("USD", null, List.of(Leg.debit(usdA, 100), Leg.credit(usdB, 100))));
+        transfers
+            .post(
+                key(),
+                new PostingRequest(
+                    "USD", null, List.of(Leg.debit(usdA, 100), Leg.credit(usdB, 100))))
+            .transfer();
   }
 
   @Test
@@ -139,7 +143,7 @@ class SchemaIT extends IntegrationTest {
 
   @Test
   void secondReversalOfOneTransferIsRejectedByTheDatabase() throws SQLException {
-    transfers.reverse(posted.id());
+    transfers.reverse(key(), posted.id());
     UUID t = UUID.randomUUID();
     assertCommitFails(
         "transfer_reverses_id_key",
@@ -150,6 +154,10 @@ class SchemaIT extends IntegrationTest {
             + "')",
         line(t, usdA, "USD", -100),
         line(t, usdB, "USD", 100));
+  }
+
+  private static String key() {
+    return UUID.randomUUID().toString();
   }
 
   private static String line(UUID transfer, UUID account, String currency, long amount) {

@@ -51,7 +51,14 @@ public class LedgerAudit {
       List<UnbalancedTransfer> unbalancedTransfers,
       List<CurrencyImbalance> currencyImbalances,
       Instant checkedAt,
-      long elapsedMillis) {}
+      long elapsedMillis) {
+
+    public Report {
+      balanceMismatches = List.copyOf(balanceMismatches);
+      unbalancedTransfers = List.copyOf(unbalancedTransfers);
+      currencyImbalances = List.copyOf(currencyImbalances);
+    }
+  }
 
   @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public Report run() {

@@ -125,7 +125,10 @@ class ConcurrencyIT extends IntegrationTest {
         for (int i = 0; i < PER_THREAD; i++) {
           PostingRequest request = generator.apply(rnd, pool);
           try {
-            posted.add(new Posted(transfers.post(request).id(), request));
+            posted.add(
+                new Posted(
+                    transfers.post(UUID.randomUUID().toString(), request).transfer().id(),
+                    request));
           } catch (RuntimeException e) {
             failures.add(e);
           }

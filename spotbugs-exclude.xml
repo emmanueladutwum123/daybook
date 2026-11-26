@@ -1,3 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FindBugsFilter>
+  <!-- Spring injects a shared, thread-safe EntityManager proxy into these
+       constructors. Storing it is the intended use, not a leaked mutable
+       field. -->
+  <Match>
+    <Or>
+      <Class name="io.github.emmanueladutwum123.daybook.service.AccountService"/>
+      <Class name="io.github.emmanueladutwum123.daybook.service.TransferService"/>
+    </Or>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+    <Field type="jakarta.persistence.EntityManager"/>
+  </Match>
 </FindBugsFilter>

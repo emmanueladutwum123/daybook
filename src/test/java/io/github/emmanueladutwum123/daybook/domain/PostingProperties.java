@@ -155,7 +155,7 @@ class PostingProperties {
     Pool(List<Long> opening) {
       AccountType[] types = AccountType.values();
       for (int i = 0; i < POOL; i++) {
-        Account a = new Account(Ids.newId(), null, "USD", types[i % types.length], NOW);
+        Account a = Account.open(Ids.newId(), null, "USD", types[i % types.length], NOW);
         a.setBalance(opening.get(i));
         accounts.put(a.id(), a);
         ids.add(a.id());
