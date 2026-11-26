@@ -390,3 +390,7 @@ docker/initdb/                     Creates the daybook_app login role for local 
   journal was not measured.
 - **Timestamps come from the service's clock**, not the database's, so `postedAt` across several
   service instances would depend on their clocks agreeing.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
