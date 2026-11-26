@@ -1,0 +1,90 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Four independent jobs, each a separate required check. The invariant and
+# concurrency suite has its own job so a failure there is never buried in a
+# long integration log.
+jobs:
+  build:
+    name: Build and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw -B verify -DskipITs -Dspotless.check.skip -Dspotbugs.skip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-test-reports
+          path: |
+            target/surefire-reports
+            target/site/jacoco
+
+  integration:
+    name: Integration tests (Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw -B verify -DskipUTs -Dit.excludedGroups=invariants -Dspotless.check.skip -Dspotbugs.skip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-test-reports
+          path: |
+            target/failsafe-reports
+            target/site/jacoco
+
+  static-analysis:
+    name: Static analysis (SpotBugs, Spotless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # verify without tests runs spotless:check and spotbugs:check, both of
+      # which fail the build on any violation.
+      - run: ./mvnw -B verify -DskipTests
+
+  invariants:
+    name: Invariant and concurrency tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw -B verify -DskipUTs -Dit.groups=invariants -Dspotless.check.skip -Dspotbugs.skip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: invariant-test-reports
+          path: target/failsafe-reports
