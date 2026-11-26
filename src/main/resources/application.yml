@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: daybook
+  threads:
+    virtual:
+      enabled: false
+  datasource:
+    url: jdbc:postgresql://localhost:5432/daybook
+    # The service connects as daybook_app, which cannot UPDATE or DELETE journal
+    # rows (see V5__grant_app_role.sql). Migrations run as the owner below.
+    username: daybook_app
+    password: daybook_app
+    hikari:
+      maximum-pool-size: 16
+      auto-commit: false
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      # A transfer waiting longer than this for an account lock fails with 503
+      # instead of holding a connection indefinitely.
+      connection-init-sql: "SET lock_timeout = '5s'"
+  flyway:
+    user: daybook_owner
+    password: daybook_owner
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        connection:
+          provider_disables_autocommit: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  error:
+    include-stacktrace: never
+    include-message: never
